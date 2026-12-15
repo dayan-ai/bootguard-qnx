@@ -1,6 +1,6 @@
-"""Semantic (informational) comparison of two parsed buildfiles.
+"""Semantic (informational) comparison of two parsed buildfiles, plus the startup-order map.
 
-Changes never affect the exit code; only declared policy checks do.
+Changes never affect the exit code; only findings do.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from .parser import Block, Buildfile, Entry, Step
 
 _KIND_ORDER = ("target-removed", "target-changed", "target-added", "block-removed", "block-added",
                "step-removed", "step-moved", "step-added", "content-changed")
+BARRIER_COMMANDS = ("waitfor", "reopen")
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,59 @@ def semantic_diff(baseline: Buildfile, candidate: Buildfile) -> tuple[Change, ..
     changes = _target_changes(baseline, candidate) + _block_changes(baseline, candidate)
     return tuple(sorted(changes, key=lambda c: (_KIND_ORDER.index(c.kind), c.subject,
                                                 c.baseline_line or 0, c.candidate_line or 0)))
+
+
+def pair_steps(old: tuple[Step, ...], new: tuple[Step, ...]) -> tuple[dict[int, int], set[int]]:
+    """Map old step index -> new step index. Returns (mapping, indexes of old steps that moved)."""
+    matcher = SequenceMatcher(a=[s.command for s in old], b=[s.command for s in new], autojunk=False)
+    mapping: dict[int, int] = {}
+    removed: list[int] = []
+    added: list[int] = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            mapping.update({i1 + k: j1 + k for k in range(i2 - i1)})
+            continue
+        removed.extend(range(i1, i2) if tag in ("delete", "replace") else ())
+        added.extend(range(j1, j2) if tag in ("insert", "replace") else ())
+    moved: set[int] = set()
+    for i in removed:
+        partner = next((j for j in added if new[j].command == old[i].command), None)
+        if partner is not None:
+            added.remove(partner)
+            mapping[i] = partner
+            moved.add(i)
+    return mapping, moved
+
+
+def is_barrier(step: Step) -> bool:
+    return step.kind == "command" and step.command.split(" ", 1)[0] in BARRIER_COMMANDS
+
+
+def startup_map(baseline: Buildfile, candidate: Buildfile) -> list[dict]:
+    """Per bootstrap/script block: both step lists with match status, for order visualization."""
+    base = {(b.kind, b.name): b for b in baseline.blocks if b.kind != "inline"}
+    cand = {(b.kind, b.name): b for b in candidate.blocks if b.kind != "inline"}
+    result = []
+    for key in sorted(set(base) | set(cand), key=lambda k: (k[0] != "bootstrap", k[1])):
+        old = base[key].steps if key in base else ()
+        new = cand[key].steps if key in cand else ()
+        mapping, moved = pair_steps(old, new)
+        reverse = {j: i for i, j in mapping.items()}
+        result.append({
+            "kind": key[0], "name": key[1],
+            "baseline": [_step_row(s, new[mapping[i]].line if i in mapping else None,
+                                   "moved" if i in moved else ("same" if i in mapping else "removed"))
+                         for i, s in enumerate(old)],
+            "candidate": [_step_row(s, old[reverse[j]].line if j in reverse else None,
+                                    "moved" if reverse.get(j) in moved else ("same" if j in reverse else "added"))
+                          for j, s in enumerate(new)],
+        })
+    return result
+
+
+def _step_row(step: Step, peer: int | None, status: str) -> dict:
+    return {"line": step.line, "command": step.command, "kind": step.kind, "barrier": is_barrier(step),
+            "peer": peer, "status": status}
 
 
 def _first_by_target(doc: Buildfile) -> dict[str, Entry]:
@@ -68,24 +122,18 @@ def _block_changes(baseline: Buildfile, candidate: Buildfile) -> list[Change]:
 
 
 def _step_changes(subject: str, old: tuple[Step, ...], new: tuple[Step, ...]) -> list[Change]:
-    matcher = SequenceMatcher(a=[s.command for s in old], b=[s.command for s in new], autojunk=False)
-    removed: list[Step] = []
-    added: list[Step] = []
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag in ("delete", "replace"):
-            removed.extend(old[i1:i2])
-        if tag in ("insert", "replace"):
-            added.extend(new[j1:j2])
+    mapping, moved = pair_steps(old, new)
+    matched_new = set(mapping.values())
     changes = []
-    for step in removed:
-        partner = next((a for a in added if a.command == step.command), None)
-        if partner is not None:
-            added.remove(partner)
+    for i, step in enumerate(old):
+        if i in moved:
+            peer = new[mapping[i]]
             changes.append(Change("step-moved", f"{subject}: {step.command}", step.line, step.text,
-                                  partner.line, partner.text))
-        else:
+                                  peer.line, peer.text))
+        elif i not in mapping:
             changes.append(Change("step-removed", f"{subject}: {step.command}", step.line, step.text, None, None))
-    changes.extend(Change("step-added", f"{subject}: {s.command}", None, None, s.line, s.text) for s in added)
+    changes.extend(Change("step-added", f"{subject}: {s.command}", None, None, s.line, s.text)
+                   for j, s in enumerate(new) if j not in matched_new)
     return changes
 
 

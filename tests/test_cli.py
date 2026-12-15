@@ -33,19 +33,37 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assertTrue(text.startswith("BootGuard PASS"))
         report = json.loads((self.out / "report.json").read_text(encoding="utf-8"))
-        self.assertEqual(report["result"]["counts"], {"fail": 0, "unknown": 0, "pass": 9})
+        self.assertEqual(report["result"]["counts"], {"violation": 0, "warning": 0, "unresolved": 0, "pass": 9})
+        self.assertEqual(report["changes"], [])
 
     def test_regression_exits_1_and_reports_exact_lines(self):
         code, text = compare(FIXTURES / "good.build", FIXTURES / "regression.build", FIXTURES / "policy.json",
                              self.out, "--triage-packet")
         self.assertEqual(code, 1, text)
-        results = {f["id"]: f["result"] for f in json.loads((self.out / "report.json").read_text("utf-8"))["findings"]}
-        self.assertEqual(results["T4-sdmmc"], "fail")
-        self.assertEqual(results["L2-console"], "fail")
-        self.assertEqual(results["O1-app-after-sd0"], "fail")
-        self.assertEqual(results["T2-shell"], "unknown")
+        report = json.loads((self.out / "report.json").read_text("utf-8"))
+        results = {f["id"]: f["category"] for f in report["findings"]}
+        self.assertEqual(results["T4-sdmmc"], "violation")
+        self.assertEqual(results["L2-console"], "violation")
+        self.assertEqual(results["O1-app-after-sd0"], "violation")
+        self.assertEqual(results["T2-shell"], "unresolved")
+        self.assertEqual(results["BG101:/bin/slogger2"], "warning")
+        self.assertEqual(results["BG102:startup-script:ksh &"], "warning")
         self.assertIn("[type=link] /dev/console=/dev/ser2", text)
         self.assertTrue((self.out / "triage.md").is_file())
+        script = next(b for b in report["startup"] if b["name"] == "startup-script")
+        self.assertIn("moved", {row["status"] for row in script["candidate"]})
+
+    def test_strict_mode_and_annotations(self):
+        bad = self.out / "only-warning.build"
+        text = (FIXTURES / "good.build").read_text("utf-8").replace("/bin/slogger2=slogger2\n", "")
+        bad.write_text(text, encoding="utf-8")
+        code, _ = compare(FIXTURES / "good.build", bad, FIXTURES / "policy.json", self.out / "a")
+        self.assertEqual(code, 0)
+        code, text = compare(FIXTURES / "good.build", bad, FIXTURES / "policy.json", self.out / "b", "--strict",
+                             "--github-annotations")
+        self.assertEqual(code, 1)
+        self.assertIn("::warning file=", text)
+        self.assertIn("BG101", text)
 
     def test_output_is_byte_identical_across_runs(self):
         args = (FIXTURES / "good.build", FIXTURES / "regression.build", FIXTURES / "policy.json")
@@ -83,6 +101,14 @@ class CliTests(unittest.TestCase):
         if variation.is_file():
             code, text = compare(REFERENCE / "rpi5.build", variation, policy, self.out / "var")
             self.assertEqual(code, 1, text)
+            report = json.loads((self.out / "var" / "report.json").read_text("utf-8"))
+            self.assertEqual(report["result"]["counts"], {"violation": 4, "warning": 1, "unresolved": 2, "pass": 5})
+
+    @unittest.skipUnless((REFERENCE / "rpi4.build").is_file(), "run scripts/fetch_reference.py first")
+    def test_real_rpi4_reference(self):
+        code, text = compare(REFERENCE / "rpi4.build", REFERENCE / "rpi4.build", FIXTURES / "rpi4-policy.json",
+                             self.out / "rpi4")
+        self.assertEqual(code, 0, text)
 
 
 if __name__ == "__main__":

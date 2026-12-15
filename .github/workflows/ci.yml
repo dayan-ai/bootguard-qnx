@@ -16,11 +16,11 @@ jobs:
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - name: Fetch genuine QNX SDP 8.0 reference (pinned commit + SHA-256)
+      - name: Fetch genuine QNX SDP 8.0 references (pinned commits + SHA-256)
         run: python scripts/fetch_reference.py
       - name: Create deliberate local variation
         run: python scripts/make_variation.py
@@ -29,22 +29,26 @@ jobs:
       - name: Gate - fixtures (expect 0, then 1)
         shell: bash
         run: |
-          python -m bootguard compare --baseline fixtures/good.build --candidate fixtures/good.build --policy fixtures/policy.json --out out-good
+          python -m bootguard compare --baseline fixtures/good.build --candidate fixtures/good.build --policy fixtures/policy.json --out out-good --strict
           set +e
           python -m bootguard compare --baseline fixtures/good.build --candidate fixtures/regression.build --policy fixtures/policy.json --out out
           code=$?
           set -e
           test "$code" -eq 1
-      - name: Gate - genuine RPi5 buildfile (expect 0, then 1)
+      - name: Gate - genuine RPi4 and RPi5 buildfiles unchanged (expect 0, strict)
         shell: bash
         run: |
-          python -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-rpi5-same
+          python -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-rpi5-same --strict
+          python -m bootguard compare --baseline reference/rpi4.build --candidate reference/rpi4.build --policy fixtures/rpi4-policy.json --out out-rpi4-same --strict
+      - name: Gate - genuine RPi5 vs deliberate variation (expect 1, with annotations)
+        shell: bash
+        run: |
           set +e
-          python -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
+          python -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5 --github-annotations
           code=$?
           set -e
           test "$code" -eq 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bootguard-reports-${{ matrix.os }}-py${{ matrix.python }}

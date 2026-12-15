@@ -29,6 +29,8 @@ EDITS = [
     ("re-insert 'reopen /dev/ser10' before the serial driver starts", SERIAL_MSG, REOPEN + SERIAL_MSG),
     ("remove the SD/eMMC block driver from the image",
      "/sbin/devb-sdmmc-bcm2712=devb-sdmmc-bcm2712\n", ""),
+    ("remove the SPI driver binary that the startup script still runs",
+     "/sbin/spi-dwc=spi-dwc\n", ""),
     ("make the io-sock destination computed (unresolvable statically)",
      "/sbin/io-sock=io-sock\n", "${NET_SBIN}/io-sock=io-sock\n"),
 ]

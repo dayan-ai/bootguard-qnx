@@ -22,14 +22,13 @@
     ## Console
     devc-ser8250 -e -b115200 0x10000000,33
     waitfor /dev/ser1
+    [+session] ksh &
     reopen /dev/ser1
 
     ## Storage, then the boot-critical application
     devb-sdmmc-example cam quiet blk cache=1m
     app-supervisor -c /etc/app.conf &
     waitfor /dev/sd0 10
-
-    [+session] ksh &
 }
 
 [uid=0 gid=0]
@@ -43,7 +42,6 @@ ldqnx-64.so.2=ldqnx-64.so.2
 
 ${SHELL_DIR}/ksh=ksh
 /bin/waitfor=waitfor
-/bin/slogger2=slogger2
 /sbin/pipe=pipe
 /sbin/devc-ser8250=devc-ser8250
 [perms=0755] /usr/bin/app-supervisor=${PROJECT_ROOT}/bin/app-supervisor

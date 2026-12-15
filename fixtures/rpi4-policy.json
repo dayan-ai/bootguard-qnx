@@ -1,0 +1,23 @@
+{
+  "schema": "bootguard-policy/1",
+  "name": "Raspberry Pi 4 BSP boot policy (example, team-declared)",
+  "description": "Example requirements written for the official QNX SDP 8.0 RPi4 BSP buildfile (images/rpi4.build at commit 0e193945). Not a QNX-endorsed policy.",
+  "required_targets": [
+    {"id": "P4-T1-sdmmc", "path": "/sbin/devb-sdmmc-bcm2711", "why": "The startup script starts devb-sdmmc-bcm2711 and waits for /dev/sd0."},
+    {"id": "P4-T2-serial", "path": "/sbin/devc-serminiuart", "why": "Console serial driver started by the startup script."},
+    {"id": "P4-T3-loader", "path": "/proc/boot/ldqnx-64.so.2"},
+    {"id": "P4-T4-pci", "path": "/sbin/pci-server"}
+  ],
+  "required_links": [
+    {"id": "P4-L1-sh", "path": "/bin/sh", "to": "/bin/ksh"},
+    {"id": "P4-L2-console", "path": "/dev/console", "to": "/dev/ser1"}
+  ],
+  "required_steps": [
+    {"id": "P4-S1-wdtkick", "script": "startup-script", "match": "wdtkick", "why": "The bootstrap passes -W 2500 to startup, so the watchdog must be kicked."}
+  ],
+  "ordering": [
+    {"id": "P4-O1-pci", "script": "startup-script", "before": "pci-server", "after": "waitfor /dev/pci"},
+    {"id": "P4-O2-storage", "script": "startup-script", "before": "waitfor /dev/sd0", "after": "/proc/boot/.storage-server.sh",
+     "why": "Example team rule: storage setup runs only after the SD card is available.", "severity": "warning"}
+  ]
+}

@@ -80,6 +80,7 @@ class Buildfile:
     blocks: tuple[Block, ...]
     issues: tuple[Issue, ...]
     errors: tuple[Issue, ...]
+    lines: tuple[str, ...] = ()
 
     def entries_at(self, target: str) -> tuple[Entry, ...]:
         return tuple(e for e in self.entries if e.target == target)
@@ -107,6 +108,11 @@ def load_buildfile(path: Path, display_name: str) -> Buildfile:
         data = path.read_bytes()
     except OSError as exc:
         raise InputError(f"{display_name}: cannot read ({exc.strerror})") from exc
+    return parse_bytes(data, display_name)
+
+
+def parse_bytes(data: bytes, display_name: str) -> Buildfile:
+    """Validate and parse raw buildfile bytes (shared by the CLI and the in-browser showcase)."""
     if len(data) > MAX_INPUT_BYTES:
         raise InputError(f"{display_name}: exceeds the {MAX_INPUT_BYTES}-byte limit")
     if b"\x00" in data:
@@ -141,6 +147,7 @@ def parse_text(text: str, name: str, sha256: str | None = None, size: int | None
         blocks=tuple(state.blocks),
         issues=tuple(sorted(issues, key=lambda i: (i.line, i.code, i.message))),
         errors=tuple(state.errors),
+        lines=tuple(lines),
     )
 
 

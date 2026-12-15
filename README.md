@@ -8,6 +8,7 @@
 for QNX SDP 8.0 `mkifs` buildfiles. It compares a known-good buildfile with a proposed one under a declared policy,
 shows the exact source line behind every finding, suggests a concrete fix, and gives CI a deterministic exit code.
 
+- **Demo video (2:44):** [youtu.be/JnREco86mGk](https://youtu.be/JnREco86mGk)
 - **Live showcase:** [dayan-ai.github.io/bootguard-qnx](https://dayan-ai.github.io/bootguard-qnx/). It shows
   precomputed reports from the genuine RPi4/RPi5 buildfiles and also runs the same Python engine on your own files, in
   the browser.

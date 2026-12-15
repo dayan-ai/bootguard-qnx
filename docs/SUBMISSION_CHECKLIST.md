@@ -11,7 +11,7 @@ Deadline: Tuesday Dec 15, 2026 14:00 EST (Wednesday Dec 16 00:00 PKT). Target fi
 | Codelab (bonus category) | https://github.com/dayan-ai/bootguard-qnx/blob/main/docs/CODELAB.md | ☐ |
 | Release v0.1.0 + SHA256SUMS | https://github.com/dayan-ai/bootguard-qnx/releases/tag/v0.1.0 | ☐ |
 | CI green on Windows + Ubuntu | https://github.com/dayan-ai/bootguard-qnx/actions | ☐ |
-| Demo video, public on YouTube, under 3:00 | (add) | ☐ |
+| Demo video, public on YouTube, under 3:00 | https://youtu.be/JnREco86mGk | ☐ |
 
 ## Devpost form
 

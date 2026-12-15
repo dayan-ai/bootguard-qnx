@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 /out*/
 /reference/
+/_site/
+/dist/
+/build/
+*.egg-info/
+/.venv*/

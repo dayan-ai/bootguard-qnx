@@ -53,3 +53,29 @@ jobs:
         with:
           name: bootguard-reports-${{ matrix.os }}-py${{ matrix.python }}
           path: out*/
+
+  action:
+    name: reusable action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Action on an unchanged buildfile (expect pass, strict)
+        uses: ./
+        with:
+          baseline: fixtures/good.build
+          candidate: fixtures/good.build
+          policy: fixtures/policy.json
+          strict: "true"
+          out: out-action-good
+      - name: Action on the regression fixture (expected failure, annotations are intentional)
+        id: regression
+        continue-on-error: true
+        uses: ./
+        with:
+          baseline: fixtures/good.build
+          candidate: fixtures/regression.build
+          policy: fixtures/policy.json
+      - name: Check the action reported exit code 1
+        env:
+          CODE: ${{ steps.regression.outputs.exit-code }}
+        run: test "$CODE" = "1"

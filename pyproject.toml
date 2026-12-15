@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bootguard-qnx"
+version = "0.1.0"
+description = "Policy-driven regression checks for QNX SDP 8.0 mkifs buildfiles (host-based static analysis)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Muhammad Dayan" }]
+keywords = ["qnx", "qnx-sdp-8", "mkifs", "buildfile", "static-analysis", "ci", "embedded"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Embedded Systems",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.scripts]
+bootguard = "bootguard.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/dayan-ai/bootguard-qnx"
+Showcase = "https://dayan-ai.github.io/bootguard-qnx/"
+Codelab = "https://github.com/dayan-ai/bootguard-qnx/blob/main/docs/CODELAB.md"
+
+[tool.setuptools]
+packages = ["bootguard"]

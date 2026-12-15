@@ -1,0 +1,37 @@
+# Example: gate every pull request that changes a QNX buildfile.
+# Copy to .github/workflows/bootguard.yml in your BSP or product repository and adjust the paths.
+name: bootguard
+
+on:
+  pull_request:
+    paths:
+      - "images/**.build"
+      - ".bootguard/**"
+
+permissions:
+  contents: read
+
+jobs:
+  bootguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Extract the baseline buildfile from the target branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git show "origin/${BASE_REF}:images/board.build" > baseline.build
+      - name: BootGuard policy gate
+        uses: dayan-ai/bootguard-qnx@v0.1.0
+        with:
+          baseline: baseline.build
+          candidate: images/board.build
+          policy: .bootguard/policy.json
+          strict: "true"
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bootguard-report
+          path: bootguard-report/

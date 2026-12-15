@@ -142,13 +142,16 @@ Tune them with `"auto_checks": {"BG101": "error"}` or turn them `"off"`. Any dec
 ```powershell
 bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-baseline --strict
 $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 ```
 
 Linux:
 
 ```bash
 python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-baseline --strict
-echo $?
+code=$?
+echo "exit=$code"
+test "$code" -eq 0
 ```
 
 Run the exit-code command immediately after the comparison; later commands can replace its value.
@@ -191,13 +194,16 @@ sha256sum reference/rpi5.build reference/rpi5-variation.build
 ```powershell
 bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
 $LASTEXITCODE
+if ($LASTEXITCODE -ne 1) { exit $LASTEXITCODE }
 ```
 
 Linux:
 
 ```bash
 python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
-echo $?
+code=$?
+echo "exit=$code"
+test "$code" -eq 1
 ```
 
 Expected output (exit code 1):
@@ -254,7 +260,9 @@ linked across the two columns. Synchronization points are highlighted.
 
 The live **Analyze your files** tab loads Pyodide from a CDN on first use. If that network dependency is unavailable,
 continue with the CLI and offline HTML/JSON reports below. The hosted tab has not changed the parser or the
-deterministic gate; these files are analyzed locally, with no buildfile upload by the page.
+deterministic gate; these files are analyzed locally, with no buildfile upload by the page. The CDN runtime is third-party
+code, however: do not analyze confidential buildfiles in the hosted tab unless you trust the CDN and have reviewed the
+runtime integrity policy. Use the local CLI or an integrity-controlled local showcase deployment for confidential inputs.
 
 ## Step 9: Repair the regression and verify a clean strict pass (5 min)
 
@@ -264,7 +272,25 @@ This step has two checkpoints:
 2. Restore the complete genuine baseline, so the strict gate finishes green.
 
 In `reference/rpi5-variation.build`, remove the `# ` in front of `wdtkick` on line 40 and save. Rerun the Step 7
-command. Expected:
+command, writing this learning checkpoint to a separate report directory so the later full variation does not make
+it stale:
+
+```powershell
+bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-wdtkick
+$LASTEXITCODE
+if ($LASTEXITCODE -ne 1) { exit $LASTEXITCODE }
+```
+
+Linux:
+
+```bash
+python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-wdtkick
+code=$?
+echo "exit=$code"
+test "$code" -eq 1
+```
+
+Expected:
 
 ```text
 BootGuard FAIL: 3 violation(s), 1 warning(s), 2 unresolved, 6 passed; 6 change(s); exit 1
@@ -272,6 +298,24 @@ BootGuard FAIL: 3 violation(s), 1 warning(s), 2 unresolved, 6 passed; 6 change(s
 
 The `R-S1-wdtkick` violation is gone, and its check moved to *passed*. Rerun `py -3 scripts/make_variation.py` to
 restore the full variation.
+
+After restoring the full variation, rerun the gate into `out-rpi5` again so that report describes the candidate that is
+still on disk:
+
+```powershell
+py -3 scripts/make_variation.py
+bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
+$LASTEXITCODE
+if ($LASTEXITCODE -ne 1) { exit $LASTEXITCODE }
+```
+
+```bash
+python3 scripts/make_variation.py
+python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
+code=$?
+echo "exit=$code"
+test "$code" -eq 1
+```
 
 Now complete the repair. Because this codelab intentionally generated the six changes from the genuine baseline, the
 full repair is to replace the candidate with an exact copy of the verified baseline:
@@ -282,6 +326,7 @@ PowerShell:
 Copy-Item reference/rpi5.build reference/rpi5-repaired.build
 bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-repaired.build --policy fixtures/rpi5-policy.json --out out-repaired --strict
 $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 ```
 
 Linux:
@@ -289,7 +334,9 @@ Linux:
 ```bash
 cp reference/rpi5.build reference/rpi5-repaired.build
 python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-repaired.build --policy fixtures/rpi5-policy.json --out out-repaired --strict
-echo $?
+code=$?
+echo "exit=$code"
+test "$code" -eq 0
 ```
 
 Expected:
@@ -345,8 +392,8 @@ CI reproduction checkpoint:
   because it explicitly asserts exit `1`.
 - The action self-test similarly checks that a passing strict run returns exit `0` and a regression fixture returns
   exit `1`.
-- The repaired candidate should be a second green strict case: zero violations, zero warnings and zero unresolved
-  findings.
+- The repaired strict-pass case is verified by the codelab locally, but the current CI workflow does not create or
+  compare that repaired copy. It remains a documentation reproduction step rather than an additional CI assertion.
 
 ## Step 11: Optional AI hand-off
 

@@ -66,6 +66,17 @@ OK reference/rpi5.build sha256=5171f670b64e49f9057dfd96a6b2531e14dee236a43dfdfcb
 OK reference/rpi4.build sha256=933b999fcd8918defcadc4751cf8b18fc97b825774235a56501f260dbbff9c33 (30404 bytes) from https://raw.githubusercontent.com/qnx/bsp_raspberrypi-bcm2711-rpi4/0e193945…/images/rpi4.build
 ```
 
+PowerShell or Bash can verify the downloaded bytes directly:
+
+```powershell
+Get-FileHash reference/rpi5.build -Algorithm SHA256
+Get-FileHash reference/rpi4.build -Algorithm SHA256
+```
+
+```bash
+sha256sum reference/rpi5.build reference/rpi4.build
+```
+
 These files come from the official `qnx` GitHub organization under Apache-2.0. The script pins a commit and refuses to
 write a file whose SHA-256 differs, so everyone in this codelab analyzes byte-identical input.
 
@@ -85,6 +96,12 @@ Open `reference/rpi5.build` and find these parts:
 
 ```powershell
 bootguard inspect reference/rpi5.build --steps
+```
+
+Linux:
+
+```bash
+python3 -m bootguard inspect reference/rpi5.build --steps
 ```
 
 Expected first line:
@@ -124,11 +141,17 @@ Tune them with `"auto_checks": {"BG101": "error"}` or turn them `"off"`. Any dec
 
 ```powershell
 bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-baseline --strict
-```
-
-```powershell
 $LASTEXITCODE
 ```
+
+Linux:
+
+```bash
+python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-baseline --strict
+echo $?
+```
+
+Run the exit-code command immediately after the comparison; later commands can replace its value.
 
 Expected: `BootGuard PASS (strict): 0 violation(s), 0 warning(s), 0 unresolved, 10 passed; 0 change(s); exit 0`.
 
@@ -152,10 +175,29 @@ file is identical to everyone else's (SHA-256 `ff2aba66…a354`). The changes:
 
 Notice how ordinary each edit looks in a plain text diff.
 
+Confirm that this reproducible variation, not the genuine baseline, is the file you are testing:
+
+```powershell
+Get-FileHash reference/rpi5.build -Algorithm SHA256
+Get-FileHash reference/rpi5-variation.build -Algorithm SHA256
+```
+
+```bash
+sha256sum reference/rpi5.build reference/rpi5-variation.build
+```
+
 ## Step 7: Run the gate (3 min)
 
 ```powershell
 bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
+$LASTEXITCODE
+```
+
+Linux:
+
+```bash
+python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
+echo $?
 ```
 
 Expected output (exit code 1):
@@ -187,6 +229,13 @@ Read it:
 - **`io-sock` is unresolved, not passed.** The destination now depends on a variable that BootGuard does not expand.
   An unknown can never satisfy a required check.
 
+Review the evidence before moving on:
+
+- Why does the RPi5 own comment at lines 36–40 make `wdtkick` a policy requirement rather than an arbitrary preference?
+- Which two lines establish that `/dev/ser10` is created by the serial driver, and why must `reopen` follow it?
+- Which finding is a policy fact (BG001–BG004), which is automatic inference (BG101), and which is uncertainty
+  (BG201)? An unresolved finding is not a passed requirement.
+
 ## Step 8: Read the report (3 min)
 
 Open `out-rpi5/report.html`. Every finding shows:
@@ -203,7 +252,16 @@ For the interactive view, open the [showcase](https://dayan-ai.github.io/bootgua
 severity and scroll to **Startup order**. The removed `wdtkick` is struck out, and the moved `reopen /dev/ser10` is
 linked across the two columns. Synchronization points are highlighted.
 
-## Step 9: Fix one regression and rerun (3 min)
+The live **Analyze your files** tab loads Pyodide from a CDN on first use. If that network dependency is unavailable,
+continue with the CLI and offline HTML/JSON reports below. The hosted tab has not changed the parser or the
+deterministic gate; these files are analyzed locally, with no buildfile upload by the page.
+
+## Step 9: Repair the regression and verify a clean strict pass (5 min)
+
+This step has two checkpoints:
+
+1. Fix and verify one finding as a learning exercise.
+2. Restore the complete genuine baseline, so the strict gate finishes green.
 
 In `reference/rpi5-variation.build`, remove the `# ` in front of `wdtkick` on line 40 and save. Rerun the Step 7
 command. Expected:
@@ -214,6 +272,45 @@ BootGuard FAIL: 3 violation(s), 1 warning(s), 2 unresolved, 6 passed; 6 change(s
 
 The `R-S1-wdtkick` violation is gone, and its check moved to *passed*. Rerun `py -3 scripts/make_variation.py` to
 restore the full variation.
+
+Now complete the repair. Because this codelab intentionally generated the six changes from the genuine baseline, the
+full repair is to replace the candidate with an exact copy of the verified baseline:
+
+PowerShell:
+
+```powershell
+Copy-Item reference/rpi5.build reference/rpi5-repaired.build
+bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-repaired.build --policy fixtures/rpi5-policy.json --out out-repaired --strict
+$LASTEXITCODE
+```
+
+Linux:
+
+```bash
+cp reference/rpi5.build reference/rpi5-repaired.build
+python3 -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-repaired.build --policy fixtures/rpi5-policy.json --out out-repaired --strict
+echo $?
+```
+
+Expected:
+
+```text
+BootGuard PASS (strict): 0 violation(s), 0 warning(s), 0 unresolved, 10 passed; 0 change(s); exit 0
+```
+
+Confirm the repair is byte-identical to the fetched genuine baseline:
+
+```powershell
+Get-FileHash reference/rpi5.build -Algorithm SHA256
+Get-FileHash reference/rpi5-repaired.build -Algorithm SHA256
+```
+
+```bash
+sha256sum reference/rpi5.build reference/rpi5-repaired.build
+```
+
+Both lines must report `5171f670b64e49f9057dfd96a6b2531e14dee236a43dfdfcbf4bd69e56176b35`. The repair proves the
+break-detect-repair-verify loop; it does not prove that `mkifs` can build the image or that a hardware target will boot.
 
 ## Step 10: Make it a CI gate (5 min)
 
@@ -240,6 +337,16 @@ The action prints GitHub annotations, so each finding appears on the changed lin
 `::error file=images/rpi5.build,line=122,title=BootGuard BG002 violation…`
 
 The BootGuard repository runs the same gate on the genuine files in its own CI, on Windows and Ubuntu.
+
+CI reproduction checkpoint:
+
+- The step that compares the genuine RPi5 baseline with itself is green and asserts exit `0`.
+- The step that compares the baseline with `rpi5-variation.build` is expected to fail; the workflow is green only
+  because it explicitly asserts exit `1`.
+- The action self-test similarly checks that a passing strict run returns exit `0` and a regression fixture returns
+  exit `1`.
+- The repaired candidate should be a second green strict case: zero violations, zero warnings and zero unresolved
+  findings.
 
 ## Step 11: Optional AI hand-off
 

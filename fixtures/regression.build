@@ -1,0 +1,54 @@
+###############################################################################
+## BootGuard ORIGINAL TEST FIXTURE (authored for this project, MIT licensed).
+## Not copied from QNX. Written from the documented QNX SDP 8.0 buildfile
+## syntax. Board, driver arguments and "app-supervisor" are fictional.
+###############################################################################
+
+[image=0x80000]
+[virtual=aarch64le,raw] boot = {
+    startup-example-board -v
+    PATH=/proc/boot:/bin:/sbin LD_LIBRARY_PATH=/proc/boot:/lib procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    SYSNAME=nto
+    TERM=qansi
+
+    procmgr_symlink ../../proc/boot/ldqnx-64.so.2 /usr/lib/ldqnx-64.so.2
+
+    slogger2
+    pipe
+
+    ## Console
+    devc-ser8250 -e -b115200 0x10000000,33
+    waitfor /dev/ser1
+    reopen /dev/ser1
+
+    ## Storage, then the boot-critical application
+    devb-sdmmc-example cam quiet blk cache=1m
+    app-supervisor -c /etc/app.conf &
+    waitfor /dev/sd0 10
+
+    [+session] ksh &
+}
+
+[uid=0 gid=0]
+
+[type=link] /bin/sh=/bin/ksh
+[type=link] /tmp=/dev/shmem
+[type=link] /dev/console=/dev/ser2
+
+ldqnx-64.so.2=ldqnx-64.so.2
+/lib/libc.so=libc.so
+
+${SHELL_DIR}/ksh=ksh
+/bin/waitfor=waitfor
+/bin/slogger2=slogger2
+/sbin/pipe=pipe
+/sbin/devc-ser8250=devc-ser8250
+[perms=0755] /usr/bin/app-supervisor=${PROJECT_ROOT}/bin/app-supervisor
+
+[perms=0644] /etc/app.conf = {
+mode=normal
+watchdog=off
+}

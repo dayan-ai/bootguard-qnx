@@ -1,0 +1,5 @@
+# Keep fixture bytes (and their documented SHA-256 values) identical on Windows and Linux checkouts.
+*.build text eol=lf
+*.json  text eol=lf
+*.py    text eol=lf
+*.md    text eol=lf

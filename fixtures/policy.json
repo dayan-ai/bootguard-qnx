@@ -1,0 +1,23 @@
+{
+  "schema": "bootguard-policy/1",
+  "name": "Example board boot policy (fixture)",
+  "description": "Team-declared requirements for the fictional example board. Original test data.",
+  "required_targets": [
+    {"id": "T1-app", "path": "/usr/bin/app-supervisor", "why": "Boot-critical application started by the startup script."},
+    {"id": "T2-shell", "path": "/bin/ksh", "why": "Session shell and /bin/sh link target."},
+    {"id": "T3-loader", "path": "/proc/boot/ldqnx-64.so.2", "why": "Runtime linker that procmgr_symlink exposes."},
+    {"id": "T4-sdmmc", "path": "/sbin/devb-sdmmc-example", "why": "Block driver that provides /dev/sd0."}
+  ],
+  "required_links": [
+    {"id": "L1-sh", "path": "/bin/sh", "to": "/bin/ksh"},
+    {"id": "L2-console", "path": "/dev/console", "why": "Console must stay on the debug UART defined in the baseline."}
+  ],
+  "required_steps": [
+    {"id": "S1-slogger", "script": "startup-script", "match": "slogger2", "why": "System logger must start."}
+  ],
+  "ordering": [
+    {"id": "O1-app-after-sd0", "script": "startup-script", "before": "waitfor /dev/sd0", "after": "app-supervisor",
+     "why": "The application reads its data from /dev/sd0."},
+    {"id": "O2-console", "script": "startup-script", "before": "devc-ser8250", "after": "reopen /dev/ser1"}
+  ]
+}

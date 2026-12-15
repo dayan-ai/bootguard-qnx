@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Fetch genuine QNX SDP 8.0 reference (pinned commit + SHA-256)
+        run: python scripts/fetch_reference.py
+      - name: Create deliberate local variation
+        run: python scripts/make_variation.py
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Gate - fixtures (expect 0, then 1)
+        shell: bash
+        run: |
+          python -m bootguard compare --baseline fixtures/good.build --candidate fixtures/good.build --policy fixtures/policy.json --out out-good
+          set +e
+          python -m bootguard compare --baseline fixtures/good.build --candidate fixtures/regression.build --policy fixtures/policy.json --out out
+          code=$?
+          set -e
+          test "$code" -eq 1
+      - name: Gate - genuine RPi5 buildfile (expect 0, then 1)
+        shell: bash
+        run: |
+          python -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5.build --policy fixtures/rpi5-policy.json --out out-rpi5-same
+          set +e
+          python -m bootguard compare --baseline reference/rpi5.build --candidate reference/rpi5-variation.build --policy fixtures/rpi5-policy.json --out out-rpi5
+          code=$?
+          set -e
+          test "$code" -eq 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bootguard-reports-${{ matrix.os }}-py${{ matrix.python }}
+          path: out*/

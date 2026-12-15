@@ -14,7 +14,7 @@
 | Live showcase | https://dayan-ai.github.io/bootguard-qnx/ |
 | Codelab | https://github.com/dayan-ai/bootguard-qnx/blob/main/docs/CODELAB.md |
 | Release | https://github.com/dayan-ai/bootguard-qnx/releases/tag/v0.1.0 |
-| Video | <add YouTube URL> |
+| Video | https://youtu.be/JnREco86mGk |
 
 ## Elevator pitch
 
